@@ -1,0 +1,8 @@
+Script	What it does
+npm run build	Builds landing, admin, and student (production).
+npm run start:backend	Starts FastAPI on port 8000 (no reload).
+npm run start:preview:landing	Serves built landing on 5176.
+npm run start:preview:admin	Serves built admin on 5174.
+npm run start:preview:student	Serves built student on 5175.
+npm run start	Runs backend + all three previews together (npx concurrently).
+npm run dev	Same as before: backend with reload + all three in dev mode.

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration | Vignan OTP Module</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --secondary-color: #f5f6fa;
+            --text-color: #2c3e50;
+            --success-color: #2ecc71;
+            --error-color: #e74c3c;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #e9ecef;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .registration-card {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .logo {
+            margin-bottom: 1.5rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        h2 {
+            margin-bottom: 0.5rem;
+            color: var(--text-color);
+        }
+
+        p {
+            color: #7f8c8d;
+            margin-bottom: 2rem;
+            font-size: 0.9rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+            text-align: left;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: var(--text-color);
+            font-weight: 600;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            border-color: var(--primary-color);
+            outline: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+
+        button:hover {
+            background-color: #357abd;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        .otp-section {
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message {
+            margin-top: 1rem;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            display: none;
+        }
+
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .ip-info {
+            margin-top: 1.5rem;
+            font-size: 0.8rem;
+            color: #95a5a6;
+            border-top: 1px solid #eee;
+            padding-top: 1rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="registration-card">
+        <div class="logo">Vignan Admissions</div>
+        <h2>Welcome</h2>
+        <p>Register or Login with your mobile number</p>
+
+        <div class="form-group">
+            <label for="phone">Mobile Number</label>
+            <div style="display: flex; gap: 10px;">
+                <input type="text" value="+91" disabled style="width: 60px; text-align: center; background: #eee;">
+                <input type="tel" id="phone" placeholder="Enter 10-digit number" maxlength="10" pattern="[0-9]{10}">
+            </div>
+        </div>
+
+        <button id="sendBtn" onclick="sendOTP()">Send OTP</button>
+
+        <div id="otpSection" class="otp-section">
+            <div class="form-group">
+                <label for="otp">Enter Verification Code</label>
+                <input type="text" id="otp" placeholder="Enter 6-digit OTP" maxlength="6" pattern="[0-9]{6}"
+                    style="letter-spacing: 4px; text-align: center;">
+            </div>
+            <button id="verifyBtn" onclick="verifyOTP()">Verify & Proceed</button>
+            <div style="margin-top: 10px; font-size: 0.85rem;">
+                <a href="#" onclick="resendOTP()" style="color: var(--primary-color); text-decoration: none;">Resend
+                    OTP</a>
+            </div>
+        </div>
+
+        <div id="message" class="message"></div>
+        <div id="ipInfo" class="ip-info">Waiting for action...</div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+
+        async function sendOTP() {
+            const phone = document.getElementById('phone').value;
+            const btn = document.getElementById('sendBtn');
+            const phoneInput = document.getElementById('phone');
+
+            if (!phone || phone.length !== 10 || isNaN(phone)) {
+                showMessage('Please enter a valid 10-digit mobile number.', 'error');
+                return;
+            }
+
+            setLoading(btn, true, 'Sending...');
+            showMessage('', ''); // Clear previous messages
+
+            try {
+                const response = await fetch(`${API_BASE}/send-otp/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    document.getElementById('otpSection').style.display = 'block';
+                    document.getElementById('sendBtn').style.display = 'none';
+                    phoneInput.disabled = true;
+
+                    if (data.ip_address) {
+                        document.getElementById('ipInfo').innerHTML = `Verified Device IP: <strong>${data.ip_address}</strong>`;
+                    }
+
+                    let msg = 'OTP Sent Successfully!';
+                    if (data.otp) {
+                        // For demo/debug purposes
+                        msg += ` (Debug: ${data.otp})`;
+                        document.getElementById('otp').value = data.otp;
+                    }
+                    showMessage(msg, 'success');
+                } else {
+                    showMessage(data.message || 'Failed to send OTP', 'error');
+                }
+            } catch (err) {
+                console.error(err);
+                showMessage('Network error. Please check your connection.', 'error');
+            } finally {
+                setLoading(btn, false, 'Send OTP');
+            }
+        }
+
+        async function verifyOTP() {
+            const phone = document.getElementById('phone').value;
+            const otp = document.getElementById('otp').value;
+            const btn = document.getElementById('verifyBtn');
+
+            if (!otp || otp.length !== 6) {
+                showMessage('Please enter a valid 6-digit OTP.', 'error');
+                return;
+            }
+
+            setLoading(btn, true, 'Verifying...');
+
+            try {
+                const response = await fetch(`${API_BASE}/verify-otp/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, otp })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showMessage('Verification Successful! Redirecting...', 'success');
+                    setTimeout(() => {
+                        // Logic to redirect would go here
+                        // e.g. window.location.href = '/dashboard';
+                        document.querySelector('.registration-card').innerHTML = `
+                        <div style="text-align: center; color: var(--success-color);">
+                            <h2 style="color: var(--success-color);">Success!</h2>
+                            <p style="color: #333;">Your phone number has been verified.</p>
+                            <p style="font-size: 0.8rem; color: #7f8c8d;">IP: ${document.getElementById('ipInfo').textContent.replace('Verified Device IP: ', '')}</p>
+                        </div>
+                    `;
+                    }, 1500);
+                } else {
+                    showMessage(data.message || 'Invalid OTP. Please try again.', 'error');
+                }
+            } catch (err) {
+                showMessage('Verification failed due to server error.', 'error');
+            } finally {
+                setLoading(btn, false, 'Verify & Proceed');
+            }
+        }
+
+        function resendOTP() {
+            // Simple logic to reset for demo
+            document.getElementById('otpSection').style.display = 'none';
+            document.getElementById('sendBtn').style.display = 'block';
+            document.getElementById('sendBtn').innerText = 'Resend OTP';
+            document.getElementById('phone').disabled = false;
+            showMessage('Please confirm your number to resend.', 'success');
+        }
+
+        function showMessage(msg, type) {
+            const div = document.getElementById('message');
+            if (!msg) {
+                div.style.display = 'none';
+                return;
+            }
+            div.textContent = msg;
+            div.className = `message ${type}`;
+            div.style.display = 'block';
+        }
+
+        function setLoading(btn, isLoading, text) {
+            if (isLoading) {
+                btn.disabled = true;
+                btn.dataset.originalText = btn.innerText;
+                btn.innerText = text;
+            } else {
+                btn.disabled = false;
+                btn.innerText = text || btn.dataset.originalText;
+            }
+        }
+    </script>
+
+</body>
+
+</html>

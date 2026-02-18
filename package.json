@@ -1,0 +1,27 @@
+{
+  "name": "nitin-crm-root",
+  "private": true,
+  "description": "NITIN CRM - Landing, Admin, Student apps + Backend. Production build and run.",
+  "scripts": {
+    "install:all": "npm install && cd vignan_LandingPage/vignan-admissions-landing && npm install && cd ../../vignanCRM-main/vignanCRM-main/frontend/admin-app && npm install && cd ../student-app && npm install",
+    "build:landing": "cd vignan_LandingPage/vignan-admissions-landing && npm run build",
+    "build:admin": "cd vignanCRM-main/vignanCRM-main/frontend/admin-app && npm run build",
+    "build:student": "cd vignanCRM-main/vignanCRM-main/frontend/student-app && npm run build",
+    "build": "npm run build:landing && npm run build:admin && npm run build:student",
+    "dev:backend": "cd vignanCRM-main/vignanCRM-main && python run.py",
+    "dev:landing": "cd vignan_LandingPage/vignan-admissions-landing && npm run dev",
+    "dev:admin": "cd vignanCRM-main/vignanCRM-main/frontend/admin-app && npm run dev",
+    "dev:student": "cd vignanCRM-main/vignanCRM-main/frontend/student-app && npm run dev",
+    "dev:master": "cd vignanCRM-main/vignanCRM-main/frontend/master-panel && npm run dev",
+    "dev": "npx concurrently -n backend,landing,admin,student -c blue,green,magenta,yellow \"npm run dev:backend\" \"npm run dev:landing\" \"npm run dev:admin\" \"npm run dev:student\"",
+    "dev:auto": "node scripts/dev-with-ports.cjs",
+    "start:backend": "cd vignanCRM-main/vignanCRM-main && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000",
+    "start:preview:landing": "cd vignan_LandingPage/vignan-admissions-landing && npm run preview",
+    "start:preview:admin": "cd vignanCRM-main/vignanCRM-main/frontend/admin-app && npm run preview",
+    "start:preview:student": "cd vignanCRM-main/vignanCRM-main/frontend/student-app && npm run preview",
+    "start": "npx concurrently -n backend,landing,admin,student -c blue,green,magenta,yellow \"npm run start:backend\" \"npm run start:preview:landing\" \"npm run start:preview:admin\" \"npm run start:preview:student\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
+  }
+}

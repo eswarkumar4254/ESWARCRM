@@ -1,0 +1,393 @@
+/* Responsive Overrides */
+
+/* General Mobile Adjustments */
+@media (max-width: 768px) {
+    .container {
+        padding: 0 20px !important;
+    }
+
+    h1 {
+        font-size: 2.5rem !important;
+    }
+
+    h2 {
+        font-size: 2rem !important;
+    }
+}
+
+/* Navbar */
+@media (max-width: 768px) {
+    .navbar {
+        padding: 15px 20px !important;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(10px);
+    }
+
+    .nav-links {
+        display: none !important;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 100%;
+        background: white;
+        flex-direction: column;
+        align-items: center;
+        padding: 2rem 0;
+        gap: 1.5rem;
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        z-index: 1000;
+        border-top: 1px solid #f1f5f9;
+        /* Animation handling usually requires JS/framer, but for basic CSS 'active' class: */
+    }
+
+    .nav-links.active {
+        display: flex !important;
+        animation: slideDown 0.3s ease forwards;
+    }
+
+    .mobile-toggle {
+        display: block !important;
+        margin-left: 15px;
+    }
+
+    .nav-actions {
+        display: flex;
+        align-items: center;
+    }
+
+    /* Hide the "Apply Now" button on very small screens if needed, 
+       but let's keep it and just show the toggle next to it. */
+    .nav-actions .btn {
+        padding: 0.6rem 1.2rem;
+        font-size: 0.9rem;
+    }
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Hero Section */
+@media (max-width: 992px) {
+    .hero .container {
+        flex-direction: column;
+        align-items: center !important;
+        justify-content: center !important;
+        padding-top: 100px !important;
+    }
+
+    .hero-content {
+        width: 100% !important;
+        min-width: unset !important;
+        margin-top: 0 !important;
+        text-align: center;
+        align-items: center !important;
+    }
+
+    .hero-content h1 {
+        align-items: center !important;
+        font-size: 2.5rem !important;
+    }
+
+    .hero-content h1>div {
+        justify-content: center;
+    }
+
+    .hero-form {
+        width: 100% !important;
+        margin-right: 0 !important;
+        margin-top: 40px !important;
+        flex: unset !important;
+    }
+}
+
+/* Global Network */
+@media (max-width: 768px) {
+    #global-network h2 {
+        font-size: 2rem !important;
+    }
+
+    .stats-grid {
+        gap: 20px !important;
+    }
+
+    .stats-item {
+        border-right: none !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        padding-bottom: 20px;
+        margin-bottom: 20px;
+    }
+
+    .stats-item:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+        margin-bottom: 0;
+    }
+}
+
+/* Why Vignan */
+@media (max-width: 992px) {
+    .why-vignan-content-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .tab-buttons {
+        justify-content: flex-start !important;
+        overflow-x: auto;
+        padding-bottom: 10px;
+        flex-wrap: nowrap !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .tab-buttons button {
+        white-space: nowrap;
+        flex: 0 0 auto !important;
+    }
+}
+
+/* Important Dates */
+@media (max-width: 992px) {
+    .dates-container {
+        flex-direction: column !important;
+        align-items: stretch !important;
+    }
+
+    .dates-stats {
+        flex-direction: column !important;
+        align-items: stretch !important;
+    }
+
+    .dates-stats>div {
+        justify-content: center !important;
+        width: 100%;
+        margin-bottom: 1rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        padding-bottom: 1rem;
+    }
+
+    .dates-stats>div>div:nth-child(2) {
+        display: none !important;
+    }
+
+    .dates-helpline {
+        width: 100% !important;
+        flex: unset !important;
+    }
+}
+
+/* About Section */
+@media (max-width: 992px) {
+    .about-content-grid {
+        grid-template-columns: 1fr !important;
+        gap: 2rem !important;
+    }
+
+    .about-slider {
+        height: 350px !important;
+    }
+}
+
+/* Process Section */
+@media (max-width: 992px) {
+    .process-content-grid {
+        grid-template-columns: 1fr !important;
+        gap: 3rem !important;
+    }
+}
+
+/* Programs Section */
+@media (max-width: 992px) {
+    .programs-main-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .programs-list-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+/* Entrance Exams */
+@media (max-width: 992px) {
+    .exams-banner-content {
+        margin-left: 0 !important;
+        max-width: 100% !important;
+        padding: 2rem !important;
+    }
+
+    .exams-eligibility-grid {
+        flex-direction: column !important;
+        padding: 2rem !important;
+    }
+
+    .exams-syllabus-grid {
+        flex-direction: column !important;
+    }
+}
+
+/* Placements */
+@media (max-width: 992px) {
+    .placements-grid {
+        grid-template-columns: 1fr !important;
+        gap: 40px !important;
+    }
+
+    .placements-grid>div:first-child {
+        order: 2;
+        /* Put image at bottom or top as preferred. Let's keep it below title */
+    }
+
+    .placements-grid>div:last-child {
+        order: 1;
+    }
+}
+
+@media (max-width: 768px) {
+    .placements-stats-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+/* Success Stories */
+@media (max-width: 992px) {
+    .success-carousel {
+        height: 300px !important;
+    }
+
+    .success-card {
+        width: 90% !important;
+        height: 100% !important;
+        left: 5% !important;
+        /* Reset transform for mobile if simple stack? No, keeping 3D but resizing */
+    }
+}
+
+/* Rankings */
+@media (max-width: 992px) {
+    .rankings-header {
+        flex-direction: column;
+        gap: 20px;
+        align-items: center !important;
+        text-align: center;
+    }
+
+    .rankings-grid {
+        grid-template-columns: 1fr !important;
+        gap: 40px !important;
+        text-align: center;
+    }
+
+    .rankings-grid h2 {
+        font-size: 2.5rem !important;
+    }
+
+    .rankings-stats {
+        flex-direction: row !important;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .rankings-stats>div {
+        flex: 1 1 200px;
+        border-bottom: none !important;
+    }
+}
+
+/* Life At Vignan */
+@media (max-width: 992px) {
+    .life-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .life-grid-row-2 {
+        flex-direction: column !important;
+        align-items: center;
+    }
+
+    .life-grid-row-2>div {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+}
+
+/* Explore Campuses */
+@media (max-width: 768px) {
+    .campuses-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+/* Testimonials */
+@media (max-width: 992px) {
+    .testimonials-grid {
+        flex-direction: column;
+        align-items: center !important;
+    }
+
+    .testimonials-grid>div {
+        width: 100% !important;
+        max-width: 320px !important;
+    }
+}
+
+/* Queries */
+@media (max-width: 992px) {
+    .queries-container {
+        flex-direction: column !important;
+        text-align: center !important;
+        gap: 30px !important;
+    }
+
+    .queries-container>div:first-child {
+        text-align: center !important;
+    }
+}
+
+/* Footer */
+@media (max-width: 992px) {
+    .footer-content {
+        padding: 60px 20px !important;
+    }
+
+    .footer-copyright {
+        flex-direction: column !important;
+        text-align: center !important;
+        gap: 15px !important;
+    }
+}
+
+/* Stats */
+@media (max-width: 768px) {
+    .stats-grid-container {
+        grid-template-columns: 1fr !important;
+        gap: 2rem !important;
+    }
+}
+
+/* Student Life */
+@media (max-width: 992px) {
+    .activity-grid {
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)) !important;
+    }
+}
+
+/* Mission Vision */
+@media (max-width: 992px) {
+    .mission-grid {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+/* FAQ */
+@media (max-width: 768px) {
+    .faq-item h4 {
+        font-size: 0.95rem !important;
+    }
+}
