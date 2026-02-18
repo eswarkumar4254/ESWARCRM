@@ -19,6 +19,29 @@ export function StudentUpload() {
     const [uploading, setUploading] = useState(false)
     const [uploadProgress, setUploadProgress] = useState(0)
 
+    const handleDownloadTemplate = () => {
+        const headers = [
+            "Full Name",
+            "Email Address",
+            "Mobile Number",
+            "Preferred Campus",
+            "Targeted Program",
+            "Specialization",
+            "Payment Status"
+        ]
+        const csvContent = "\uFEFF" + headers.join(",")
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+        const link = document.createElement("a")
+        const url = URL.createObjectURL(blob)
+        link.setAttribute("href", url)
+        link.setAttribute("download", "student_template.csv")
+        link.style.visibility = "hidden"
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        toast.success("Template downloaded successfully")
+    }
+
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const selectedFile = e.target.files?.[0]
         if (selectedFile) {
@@ -55,7 +78,11 @@ export function StudentUpload() {
                     <h1 className="text-3xl font-black text-slate-900 tracking-tight">Offline Applications</h1>
                     <p className="text-slate-500 font-medium">Upload batch records for manual/offline student admissions.</p>
                 </div>
-                <Button variant="outline" className="gap-2 border-slate-200 font-bold uppercase text-[10px] tracking-widest">
+                <Button
+                    variant="outline"
+                    className="gap-2 border-slate-200 font-bold uppercase text-[10px] tracking-widest hover:bg-slate-50 transition-colors"
+                    onClick={handleDownloadTemplate}
+                >
                     <Download className="h-4 w-4" />
                     Download Template
                 </Button>

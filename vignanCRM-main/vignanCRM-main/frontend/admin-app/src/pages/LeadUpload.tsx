@@ -53,6 +53,28 @@ export function LeadUpload() {
         }
     }
 
+    const handleDownloadTemplate = () => {
+        const headers = [
+            "Telecaller Name",
+            "Corporate Email",
+            "Work Extension",
+            "Initial Password",
+            "Department ID",
+            "Seniority Level"
+        ]
+        const csvContent = "\uFEFF" + headers.join(",")
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" })
+        const link = document.createElement("a")
+        const url = URL.createObjectURL(blob)
+        link.setAttribute("href", url)
+        link.setAttribute("download", "telecaller_template.csv")
+        link.style.visibility = "hidden"
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        toast.success("Template downloaded successfully")
+    }
+
     return (
         <div className="max-w-4xl mx-auto space-y-8 font-sans">
             <div className="flex items-center justify-between">
@@ -63,7 +85,11 @@ export function LeadUpload() {
                     </h1>
                     <p className="text-slate-500 font-medium mt-1">Onboard multiple admission telecallers to the LeadSense platform.</p>
                 </div>
-                <Button variant="outline" className="gap-2 border-slate-200 font-bold uppercase text-[10px] tracking-widest h-11 px-6">
+                <Button
+                    variant="outline"
+                    className="gap-2 border-slate-200 font-bold uppercase text-[10px] tracking-widest h-11 px-6 hover:bg-slate-50 transition-colors"
+                    onClick={handleDownloadTemplate}
+                >
                     <Download className="h-4 w-4" />
                     Telecaller Template
                 </Button>

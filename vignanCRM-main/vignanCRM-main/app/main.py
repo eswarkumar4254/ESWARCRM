@@ -3233,30 +3233,343 @@ async def api_admin_follow_ups_update(
 
 
 @app.get("/api/admin/stats", summary="Dashboard stats (admin)")
-async def api_admin_stats(db: AsyncSession = Depends(get_db), admin: Optional[dict] = Depends(get_current_admin_optional)):
+async def api_admin_stats(
+    program: Optional[str] = Query(None, alias="program"),
+    course_type: Optional[str] = Query(None, alias="course"), # For filter compatibility
+    db: AsyncSession = Depends(get_db), 
+    admin: Optional[dict] = Depends(get_current_admin_optional)
+):
     """Returns counts and revenue for admin's organization. Counsellor sees only assigned leads count."""
     if admin:
         await _log_usage(db, "admin", admin["id"], "dashboard", "view", organization_id=admin.get("organization_id"))
     from sqlalchemy import func
     org_id = admin.get("organization_id") if admin else None
+    
+    # 1. Total Leads
     lead_q = select(func.count(LeadModel.id))
     if org_id is not None:
         lead_q = lead_q.where(LeadModel.organization_id == org_id)
+    if program and program != "all":
+        # Handle UG/PG/Doctorate logic if needed, or exact match
+        if program.lower() in ["undergraduate", "postgraduate", "doctorate"]:
+            # This is a broad category, maybe mapped to specific programs in real DB
+            # For now, let's assume direct mapping if possible, else skip
+            pass
+        else:
+            lead_q = lead_q.where(LeadModel.program == program)
     if admin and admin.get("role") == "COUNSELLOR":
         lead_q = lead_q.where(LeadModel.assigned_to == admin["id"])
     total_leads = (await db.execute(lead_q)).scalar() or 0
+    
+    # 2. Payments Completed
     pay_q = select(func.count(PaymentApplication.id)).where(PaymentApplication.payment_status == "completed")
-    pay_sum_q = select(func.coalesce(func.sum(PaymentApplication.amount), 0)).where(PaymentApplication.payment_status == "completed")
     if org_id is not None:
         pay_q = pay_q.where(PaymentApplication.organization_id == org_id)
-        pay_sum_q = pay_sum_q.where(PaymentApplication.organization_id == org_id)
+    if program and program != "all":
+        # Join leads to filter by program
+        pay_q = pay_q.join(LeadModel, LeadModel.email == PaymentApplication.email).where(LeadModel.program == program)
     total_payments = (await db.execute(pay_q)).scalar() or 0
+    
+    # 3. Total Revenue
+    pay_sum_q = select(func.coalesce(func.sum(PaymentApplication.amount), 0)).where(PaymentApplication.payment_status == "completed")
+    if org_id is not None:
+        pay_sum_q = pay_sum_q.where(PaymentApplication.organization_id == org_id)
+    if program and program != "all":
+         pay_sum_q = pay_sum_q.join(LeadModel, LeadModel.email == PaymentApplication.email).where(LeadModel.program == program)
     total_revenue = float((await db.execute(pay_sum_q)).scalar() or 0)
+    
+    # 4. Active Counsellors
+    counsellor_q = select(func.count(AdminUserModel.id)).where(
+        AdminUserModel.role == "COUNSELLOR",
+        AdminUserModel.is_active == True
+    )
+    if org_id is not None:
+        counsellor_q = counsellor_q.where(AdminUserModel.organization_id == org_id)
+    active_counsellors = (await db.execute(counsellor_q)).scalar() or 0
+    
+    # 5. Admissions This Month (Completed payments in current month)
+    today = date.today()
+    start_of_month = date(today.year, today.month, 1)
+    admissions_month_q = select(func.count(PaymentApplication.id)).where(
+        PaymentApplication.payment_status == "completed",
+        PaymentApplication.created_at >= start_of_month
+    )
+    if org_id is not None:
+        admissions_month_q = admissions_month_q.where(PaymentApplication.organization_id == org_id)
+    admissions_this_month = (await db.execute(admissions_month_q)).scalar() or 0
+
     return {
         "totalLeads": total_leads,
         "totalPaymentsCompleted": total_payments,
         "totalRevenue": total_revenue,
-        "pendingLeads": total_leads,
+        "pendingLeads": total_leads, # Legacy key
+        "pendingPayments": max(0, total_leads - total_payments),
+        "conversionRate": round((total_payments / total_leads * 100), 2) if total_leads > 0 else 0,
+        "activeCounsellors": active_counsellors,
+        "admissionsThisMonth": admissions_this_month
+    }
+
+
+@app.get("/api/admin/dashboard-charts", summary="Executive charts for admin dashboard")
+async def api_admin_dashboard_charts(
+    program: Optional[str] = Query(None),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    region: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    admin: dict = Depends(get_current_admin)
+):
+    from sqlalchemy import func, cast, Date, desc
+    org_id = admin.get("organization_id")
+
+    # Normalize "all" to None — never filter by the literal string "all"
+    if program == "all": program = None
+    if region == "all": region = None
+
+    # Campus alias: "guntur" in the UI maps to both "Guntur" and "vadlamudi" in the DB
+    # because they are the same physical campus entered with different spellings.
+    CAMPUS_ALIASES: dict = {
+        "guntur": ["Guntur", "vadlamudi"],
+        "hyderabad": ["Hyderabad"],
+    }
+    campus_values = CAMPUS_ALIASES.get(region.lower(), [region]) if region else None
+
+    def apply_campus_filter(q, model):
+        """Apply campus filter using the resolved alias list."""
+        if campus_values:
+            if len(campus_values) == 1:
+                q = q.where(model.campus == campus_values[0])
+            else:
+                q = q.where(model.campus.in_(campus_values))
+        return q
+
+    # Date range
+    sd = datetime.strptime(start_date, "%Y-%m-%d") if start_date else None
+    ed = (datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)) if end_date else None
+
+    # 1. Leads Trend (Last 7 Days) — group by actual date column, not alias
+    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+    date_col = cast(LeadModel.created_at, Date)
+    leads_trend_q = select(
+        date_col.label("date"),
+        func.count(LeadModel.id).label("count")
+    ).where(LeadModel.created_at >= seven_days_ago)
+    if org_id: leads_trend_q = leads_trend_q.where(LeadModel.organization_id == org_id)
+    leads_trend_q = apply_campus_filter(leads_trend_q, LeadModel)
+    if program: leads_trend_q = leads_trend_q.where(LeadModel.program == program)
+    leads_trend_q = leads_trend_q.group_by(date_col).order_by(date_col)
+    leads_trend_rows = (await db.execute(leads_trend_q)).all()
+    leads_trend_data = [{"name": r.date.strftime("%a %d"), "value": int(r.count)} for r in leads_trend_rows]
+
+    # 2. Monthly Revenue — group by column expressions, not aliases
+    month_col = func.to_char(PaymentApplication.created_at, 'Mon')
+    month_num_col = func.extract('month', PaymentApplication.created_at)
+    monthly_rev_q = select(
+        month_col.label("month"),
+        func.sum(PaymentApplication.amount).label("revenue"),
+        month_num_col.label("month_num")
+    ).where(PaymentApplication.payment_status == "completed")
+    if org_id: monthly_rev_q = monthly_rev_q.where(PaymentApplication.organization_id == org_id)
+    if program or campus_values:
+        monthly_rev_q = monthly_rev_q.join(LeadModel, LeadModel.email == PaymentApplication.email)
+        if program: monthly_rev_q = monthly_rev_q.where(LeadModel.program == program)
+        monthly_rev_q = apply_campus_filter(monthly_rev_q, LeadModel)
+    monthly_rev_q = monthly_rev_q.group_by(month_col, month_num_col).order_by(month_num_col)
+    monthly_rev_rows = (await db.execute(monthly_rev_q)).all()
+    monthly_rev_data = [{"name": r.month.strip(), "value": float(r.revenue or 0)} for r in monthly_rev_rows]
+
+    # 3. Lead Status Distribution — group by column expression
+    status_col = LeadModel.application_status
+    status_q = select(
+        status_col.label("status_name"),
+        func.count(LeadModel.id).label("cnt")
+    )
+    if org_id: status_q = status_q.where(LeadModel.organization_id == org_id)
+    status_q = apply_campus_filter(status_q, LeadModel)
+    if program: status_q = status_q.where(LeadModel.program == program)
+    if sd: status_q = status_q.where(LeadModel.created_at >= sd)
+    if ed: status_q = status_q.where(LeadModel.created_at < ed)
+    status_q = status_q.group_by(status_col)
+    status_rows = (await db.execute(status_q)).all()
+    status_data = [{"name": (r.status_name or "New").title(), "value": int(r.cnt)} for r in status_rows]
+
+    # 4. Course-wise Leads (Top 5 programs by total leads, not just 'completed')
+    program_col = LeadModel.program
+    enroll_q = select(
+        program_col.label("prog_name"),
+        func.count(LeadModel.id).label("cnt")
+    )
+    if org_id: enroll_q = enroll_q.where(LeadModel.organization_id == org_id)
+    enroll_q = apply_campus_filter(enroll_q, LeadModel)
+    if sd: enroll_q = enroll_q.where(LeadModel.created_at >= sd)
+    if ed: enroll_q = enroll_q.where(LeadModel.created_at < ed)
+    enroll_q = enroll_q.group_by(program_col).order_by(desc(func.count(LeadModel.id))).limit(5)
+    enroll_rows = (await db.execute(enroll_q)).all()
+    enroll_data = [{"name": r.prog_name or "N/A", "value": int(r.cnt)} for r in enroll_rows]
+
+    # 5. Payment Mode Distribution — group by column expression to avoid ambiguity
+    method_col = PaymentApplication.payment_method
+    mode_q = select(
+        method_col.label("method_name"),
+        func.count(PaymentApplication.id).label("cnt")
+    ).where(PaymentApplication.payment_status == "completed")
+    if org_id: mode_q = mode_q.where(PaymentApplication.organization_id == org_id)
+    if campus_values or program:
+        mode_q = mode_q.join(LeadModel, LeadModel.email == PaymentApplication.email)
+        mode_q = apply_campus_filter(mode_q, LeadModel)
+        if program: mode_q = mode_q.where(LeadModel.program == program)
+    mode_q = mode_q.group_by(method_col)
+    mode_rows = (await db.execute(mode_q)).all()
+    total_m = sum(r.cnt for r in mode_rows)
+    mode_data = [
+        {"name": r.method_name or "Unknown", "value": round((r.cnt / total_m * 100), 1)}
+        for r in mode_rows
+    ] if total_m > 0 else []
+
+    return {
+        "leadsTrend": leads_trend_data,
+        "monthlyRevenue": monthly_rev_data,
+        "leadStatus": status_data,
+        "coursePerformance": enroll_data,
+        "paymentModes": mode_data
+    }
+
+
+@app.get("/api/admin/detailed-stats", summary="Detailed analytics for admin dashboard")
+async def api_admin_detailed_stats(
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    region: Optional[str] = Query(None),
+    course: Optional[str] = Query(None),
+    db: AsyncSession = Depends(get_db),
+    admin: dict = Depends(get_current_admin)
+):
+    from sqlalchemy import func, cast, Date
+    org_id = admin.get("organization_id")
+    
+    # Filter preparation
+    sd = datetime.strptime(start_date, "%Y-%m-%d") if start_date else None
+    ed = (datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)) if end_date else None
+    
+    def apply_filters(q, model):
+        if org_id: q = q.where(model.organization_id == org_id)
+        if sd: q = q.where(model.created_at >= sd)
+        if ed: q = q.where(model.created_at < ed)
+        return q
+
+    # 1. KPIs
+    leads_q = apply_filters(select(func.count(LeadModel.id)), LeadModel)
+    if region: leads_q = leads_q.where(LeadModel.campus == region)
+    if course: leads_q = leads_q.where(LeadModel.program == course)
+    total_leads = (await db.execute(leads_q)).scalar() or 0
+    
+    pay_q = apply_filters(select(PaymentApplication).where(PaymentApplication.payment_status == "completed"), PaymentApplication)
+    # Join leads to filter payments by region/course if needed
+    if region or course:
+        pay_q = pay_q.join(LeadModel, LeadModel.email == PaymentApplication.email)
+        if region: pay_q = pay_q.where(LeadModel.campus == region)
+        if course: pay_q = pay_q.where(LeadModel.program == course)
+    
+    pay_data = (await db.execute(pay_q)).scalars().all()
+    total_payments = len(pay_data)
+    total_revenue = sum(p.amount or 0 for p in pay_data)
+    
+    # Pending payments (attempted but not completed)
+    pending_pay_q = apply_filters(select(func.count(PaymentApplication.id)).where(PaymentApplication.payment_status == "attempted"), PaymentApplication)
+    pending_payments = (await db.execute(pending_pay_q)).scalar() or 0
+    
+    # 2. Funnel Data
+    contacted_q = apply_filters(select(func.count(LeadModel.id)), LeadModel).where(
+        or_(LeadModel.telecall_at != None, LeadModel.whatsapp_at != None, LeadModel.sms_at != None, LeadModel.email_at != None)
+    )
+    if region: contacted_q = contacted_q.where(LeadModel.campus == region)
+    if course: contacted_q = contacted_q.where(LeadModel.program == course)
+    total_contacted = (await db.execute(contacted_q)).scalar() or 0
+    
+    applied_q = apply_filters(select(func.count(LeadModel.id)), LeadModel).where(LeadModel.application_status == "completed")
+    if region: applied_q = applied_q.where(LeadModel.campus == region)
+    if course: applied_q = applied_q.where(LeadModel.program == course)
+    total_applied = (await db.execute(applied_q)).scalar() or 0
+    
+    funnel = [
+        {"stage": "Leads", "count": total_leads},
+        {"stage": "Contacted", "count": total_contacted},
+        {"stage": "Applied", "count": total_applied},
+        {"stage": "Converted", "count": total_payments}
+    ]
+
+    # 3. Chart Data (Time series)
+    # Monthly Revenue
+    monthly_rev_q = apply_filters(select(
+        func.to_char(PaymentApplication.created_at, 'YYYY-MM').label("month"),
+        func.sum(PaymentApplication.amount).label("revenue")
+    ).where(PaymentApplication.payment_status == "completed"), PaymentApplication).group_by("month").order_by("month")
+    monthly_rev_rows = (await db.execute(monthly_rev_q)).all()
+    monthly_rev_data = [{"name": r.month, "value": float(r.revenue)} for r in monthly_rev_rows]
+    
+    # Daily Conversions
+    daily_conv_q = apply_filters(select(
+        cast(PaymentApplication.created_at, Date).label("date"),
+        func.count(PaymentApplication.id).label("count")
+    ).where(PaymentApplication.payment_status == "completed"), PaymentApplication).group_by("date").order_by("date")
+    daily_conv_rows = (await db.execute(daily_conv_q)).all()
+    daily_conv_data = [{"name": r.date.isoformat(), "value": int(r.count)} for r in daily_conv_rows]
+
+    # 4. Distribution Data
+    # Region-wise Revenue
+    region_rev_q = apply_filters(select(
+        LeadModel.campus.label("region"),
+        func.sum(PaymentApplication.amount).label("revenue")
+    ).join(PaymentApplication, LeadModel.email == PaymentApplication.email).where(
+        PaymentApplication.payment_status == "completed"
+    ), LeadModel).group_by("region")
+    region_rev_rows = (await db.execute(region_rev_q)).all()
+    region_rev_data = [{"name": r.region or "Unknown", "value": float(r.revenue)} for r in region_rev_rows]
+    
+    # Payment Mode Distribution
+    pay_mode_q = apply_filters(select(
+        PaymentApplication.payment_method.label("mode"),
+        func.count(PaymentApplication.id).label("count")
+    ).where(PaymentApplication.payment_status == "completed"), PaymentApplication).group_by("mode")
+    pay_mode_rows = (await db.execute(pay_mode_q)).all()
+    pay_mode_data = [{"name": r.mode or "Unknown", "value": int(r.count)} for r in pay_mode_rows]
+
+    # 5. Detailed Revenue Table (Recent 50)
+    detailed_table_q = apply_filters(select(
+        PaymentApplication, LeadModel.program, LeadModel.campus
+    ).outerjoin(LeadModel, LeadModel.email == PaymentApplication.email).where(
+        PaymentApplication.payment_status == "completed"
+    ), PaymentApplication).order_by(PaymentApplication.created_at.desc()).limit(50)
+    table_rows = (await db.execute(detailed_table_q)).all()
+    table_data = []
+    for p, prog, camp in table_rows:
+        table_data.append({
+            "name": p.name or "Unknown",
+            "course": prog or "N/A",
+            "amount": float(p.amount or 0),
+            "mode": p.payment_method or "N/A",
+            "date": p.created_at.isoformat() if p.created_at else None,
+            "status": p.payment_status,
+            "txid": p.transaction_id
+        })
+
+    return {
+        "kpis": {
+            "totalLeads": total_leads,
+            "paymentsCompleted": total_payments,
+            "totalRevenue": float(total_revenue),
+            "conversionRate": round((total_payments / total_leads * 100), 2) if total_leads > 0 else 0,
+            "averageRevenuePerStudent": round((total_revenue / total_payments), 2) if total_payments > 0 else 0,
+            "pendingPayments": pending_payments
+        },
+        "funnel": funnel,
+        "charts": {
+            "monthlyRevenue": monthly_rev_data,
+            "dailyConversions": daily_conv_data,
+            "paymentModes": pay_mode_data,
+            "regionRevenue": region_rev_data
+        },
+        "table": table_data
     }
 
 
